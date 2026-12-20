@@ -1,0 +1,704 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="فكّر">
+<title>فكّر</title>
+<style>
+:root{--accent:#7dd3fc;--glow:rgba(125,211,252,.20);--ink:#f8fafc;--muted:#94a3b8;--line:rgba(255,255,255,.14)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:#0b1020}
+body{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;color:var(--ink);touch-action:none;-webkit-text-size-adjust:100%}
+#game{position:fixed;inset:0;display:flex;flex-direction:column;
+ padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);
+ background:radial-gradient(120% 70% at 50% -10%,var(--glow),rgba(11,16,32,0) 62%),
+ linear-gradient(180deg,#0e1428 0%,#0b1020 55%,#080c17 100%);transition:background .5s ease}
+#hud{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px 2px}
+.hudbtn{appearance:none;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink);
+ font:inherit;font-size:13px;font-weight:700;padding:9px 14px;border-radius:14px;min-height:42px;
+ transition:transform .12s ease,background .2s ease}
+.hudbtn:active{transform:scale(.93);background:rgba(255,255,255,.15)}
+#counter{font-weight:800;font-size:15px;color:var(--muted);padding:8px 12px;border-radius:12px;
+ min-height:42px;display:flex;align-items:center;transition:transform .15s ease,color .2s}
+#counter:active{transform:scale(.92)}
+#q{flex:0 0 auto;padding:4px 18px 12px;text-align:center;font-size:clamp(17px,4.9vw,21px);
+ font-weight:700;line-height:1.55;text-shadow:0 2px 14px rgba(0,0,0,.5)}
+#q b{color:var(--accent)}
+#stage{position:relative;flex:1 1 auto;margin:0 10px 8px;border-radius:26px;overflow:hidden;
+ touch-action:none;border:1px solid rgba(255,255,255,.07);
+ background:radial-gradient(130% 55% at 50% 112%,rgba(255,255,255,.10),rgba(255,255,255,0) 70%),rgba(255,255,255,.03)}
+#hintbar{flex:0 0 auto;margin:0 14px;max-height:0;overflow:hidden;text-align:center;font-size:14px;
+ color:#fde68a;line-height:1.45;transition:max-height .3s ease,padding .3s ease}
+#hintbar.show{max-height:96px;padding:6px 0 12px}
+#toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translate(-50%,14px);
+ opacity:0;pointer-events:none;background:rgba(15,23,42,.95);border:1px solid var(--line);padding:10px 16px;
+ border-radius:14px;font-size:14px;font-weight:600;transition:opacity .22s,transform .22s;z-index:60;
+ max-width:82vw;text-align:center}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+.obj{position:absolute;transform:translate(calc(-50% + var(--dx,0px)),calc(-50% + var(--dy,0px)));will-change:transform}
+.obj.snap{transition:transform .26s cubic-bezier(.3,1.5,.5,1)}
+.grabbing{z-index:40;filter:brightness(1.12)}
+.btn{appearance:none;border:none;font:inherit;font-weight:800;color:#0b1020;
+ background:linear-gradient(180deg,#fff,#dbeafe);border-radius:20px;padding:14px 24px;min-height:56px;
+ font-size:18px;box-shadow:0 8px 0 rgba(0,0,0,.3),0 12px 26px rgba(0,0,0,.28);
+ transition:transform .1s ease,box-shadow .1s ease}
+.btn:active{transform:translateY(5px);box-shadow:0 3px 0 rgba(0,0,0,.3)}
+.btn.ghost{background:rgba(255,255,255,.1);color:var(--ink);box-shadow:none;border:1px solid var(--line)}
+.wobble{animation:wob .3s ease}
+@keyframes wob{0%,100%{margin-right:0}25%{margin-right:8px}75%{margin-right:-8px}}
+@keyframes pop{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.06)}100%{transform:scale(1);opacity:1}}
+.pop{animation:pop .32s cubic-bezier(.3,1.6,.5,1) both}
+#overlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:80;
+ background:rgba(6,10,20,.82);backdrop-filter:blur(6px)}
+#overlay.show{display:flex}
+.panel{width:min(88vw,360px);background:linear-gradient(180deg,#1b2440,#121a30);border:1px solid var(--line);
+ border-radius:26px;padding:26px 20px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.6);animation:pop .3s both}
+.panel h2{margin:0 0 6px;font-size:26px}
+.panel p{margin:0 0 18px;color:var(--muted);font-size:15px;line-height:1.5}
+.panel .btn{width:100%;margin-top:8px}
+.tiny{font-size:12px;color:var(--muted);margin-top:14px;line-height:1.5}
+.ring{position:absolute;left:50%;top:50%;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;
+ border:4px solid rgba(255,255,255,.18);pointer-events:none}
+.ring>i{position:absolute;inset:-4px;border-radius:50%;border:4px solid var(--accent);
+ border-left-color:transparent;border-bottom-color:transparent;animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div id="game">
+  <div id="hud">
+    <button class="hudbtn" id="btnHint" type="button">مساعدة</button>
+    <div id="counter">المستوى ١ / ٢٢</div>
+    <button class="hudbtn" id="btnRestart" type="button">من الأول</button>
+  </div>
+  <div id="q"></div>
+  <div id="stage"></div>
+  <div id="hintbar"></div>
+</div>
+<div id="toast"></div>
+<div id="overlay"><div class="panel" id="panel"></div></div>
+<script>
+"use strict";
+const LEVELS=[];
+const $=s=>document.querySelector(s);
+const stageEl=$("#stage"), qEl=$("#q"), counterEl=$("#counter"), hintbar=$("#hintbar");
+const toastEl=$("#toast"), overlay=$("#overlay"), panel=$("#panel");
+const KEY="fkr_progress_v1";
+const AR=n=>String(n).replace(/[0-9]/g,d=>"٠١٢٣٤٥٦٧٨٩"[d]);
+const S={i:0,won:false,ac:null,timers:[],signal:null,level:null};
+
+function mk(tag,css,text){const e=document.createElement(tag);if(css)e.style.cssText=css;if(text!=null)e.textContent=text;return e;}
+function rnd(a,b){return a+Math.random()*(b-a);}
+function hexA(h,a){const n=parseInt(h.slice(1),16);return "rgba("+(n>>16)+","+((n>>8)&255)+","+(n&255)+","+a+")";}
+function toast(msg,ms){toastEl.textContent=msg;toastEl.classList.add("show");
+  clearTimeout(toast._t);toast._t=setTimeout(()=>toastEl.classList.remove("show"),ms||1800);}
+
+function loadIdx(){try{const v=parseInt(localStorage.getItem(KEY)||"0",10);
+  return isFinite(v)?Math.min(Math.max(v,0),Math.max(LEVELS.length-1,0)):0;}catch(e){return 0;}}
+function saveIdx(i){try{localStorage.setItem(KEY,String(i));}catch(e){}}
+
+function rectOf(el){return el.getBoundingClientRect();}
+function hits(a,b,pad){if(!a||!b)return false;const r=rectOf(a),t=rectOf(b),p=pad||0;
+  return r.left< t.right+p && r.right> t.left-p && r.top< t.bottom+p && r.bottom> t.top-p;}
+function center(el){const r=rectOf(el);return {x:r.left+r.width/2,y:r.top+r.height/2};}
+function outsideStage(el){const r=rectOf(el),s=rectOf(stageEl),cx=r.left+r.width/2,cy=r.top+r.height/2;
+  return cx<s.left+6||cx>s.right-6||cy<s.top+6||cy>s.bottom-6;}
+
+function ctx(){
+  const sig=S.signal;
+  const g={stage:stageEl,
+    el(tag,css,text){const e=mk(tag,"position:absolute;"+(css||""),text);e.classList.add("obj");e.dataset.i=String(stageEl.children.length);stageEl.appendChild(e);return e;},
+    add(e){stageEl.appendChild(e);return e;},
+    win(){win();},
+    toast(msg,ms){toast(msg,ms);},
+    later(ms,fn){const t=setTimeout(fn,ms);S.timers.push(t);return t;},
+    every(ms,fn){const t=setInterval(fn,ms);S.timers.push(t);return t;},
+    on(t,type,fn,opts){t.addEventListener(type,fn,Object.assign({signal:sig},opts||{}));},
+    fail(el,msg){if(el){el.classList.add("wobble");setTimeout(()=>el.classList.remove("wobble"),340);}if(msg)toast(msg);}
+  };
+  g.tap=(el,fn)=>tap(el,fn,g);
+  g.drag=(el,o)=>drag(el,o||{},g);
+  g.hold=(el,ms,fn)=>hold(el,ms,fn,g);
+  g.pinch=(el,cb)=>pinch(el,cb,g);
+  g.swipe=(el,dir,cb)=>swipe(el,dir,cb,g);
+  g.shake=cb=>onShake(cb,g);
+  g.rotate=cb=>onRotate(cb,g);
+  g.multi=cb=>onMulti(cb,g);
+  return g;
+}
+
+function tap(el,fn,g){
+  let id=null,sx=0,sy=0,t0=0;
+  g.on(el,"pointerdown",e=>{id=e.pointerId;sx=e.clientX;sy=e.clientY;t0=Date.now();});
+  g.on(el,"pointerup",e=>{
+    if(e.pointerId!==id)return;id=null;
+    if(Math.hypot(e.clientX-sx,e.clientY-sy)<18&&Date.now()-t0<900)fn(e);
+  });
+}
+
+function drag(el,o,g){
+  let id=null,sx=0,sy=0,dx=0,dy=0,bx=0,by=0,active=false;
+  const set=(x,y)=>{dx=x;dy=y;
+    if(o.mode==="free"){el.style.transform="translate("+x+"px,"+y+"px)";}
+    else{el.style.setProperty("--dx",x+"px");el.style.setProperty("--dy",y+"px");}};
+  g.on(el,"pointerdown",e=>{
+    if(id!==null)return;
+    if(e.pointerType==="mouse"&&e.button!==0)return;
+    id=e.pointerId;active=true;sx=e.clientX;sy=e.clientY;
+    bx=parseFloat(el.dataset.dx||"0");by=parseFloat(el.dataset.dy||"0");
+    try{el.setPointerCapture(e.pointerId);}catch(err){}
+    el.classList.add("grabbing");el.classList.remove("snap");
+    if(o.onStart)o.onStart(el);
+    e.preventDefault();e.stopPropagation();
+  },{passive:false});
+  g.on(el,"pointermove",e=>{
+    if(!active||e.pointerId!==id)return;
+    set(bx+(e.clientX-sx),by+(e.clientY-sy));
+    if(o.onMove)o.onMove(el);
+    e.preventDefault();
+  },{passive:false});
+  const end=e=>{
+    if(!active||e.pointerId!==id)return;
+    active=false;id=null;el.classList.remove("grabbing");
+    el.dataset.dx=dx;el.dataset.dy=dy;
+    if(o.onDrop)o.onDrop(el,center(el));
+  };
+  g.on(el,"pointerup",end);
+  g.on(el,"pointercancel",end);
+  el._reset=()=>{el.classList.add("snap");set(0,0);el.dataset.dx=0;el.dataset.dy=0;
+    setTimeout(()=>el.classList.remove("snap"),300);};
+}
+
+function hold(el,ms,fn,g){
+  let t=null,id=null;
+  const stop=()=>{if(t){clearInterval(t);t=null;}el.classList.remove("holding");};
+  g.on(el,"pointerdown",e=>{if(id!==null)return;id=e.pointerId;
+    const t0=Date.now();el.classList.add("holding");
+    t=setInterval(()=>{const p=(Date.now()-t0)/ms;
+      if(p>=1){stop();fn();}},30);
+    e.preventDefault();},{passive:false});
+  g.on(el,"pointerup",e=>{if(e.pointerId===id){id=null;stop();}});
+  g.on(el,"pointercancel",e=>{if(e.pointerId===id){id=null;stop();}});
+}
+
+function pinch(el,cb,g){
+  const pts=new Map();let d0=0;
+  g.on(el,"pointerdown",e=>{pts.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pts.size===2){const v=[...pts.values()];
+    d0=Math.hypot(v[0].x-v[1].x,v[0].y-v[1].y);}});
+  g.on(el,"pointermove",e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pts.size<2||!d0)return;const v=[...pts.values()];
+    const d=Math.hypot(v[0].x-v[1].x,v[0].y-v[1].y);
+    if(d/d0>1.3){d0=d;cb();}});
+  const up=e=>{pts.delete(e.pointerId);d0=0;};
+  g.on(el,"pointerup",up);g.on(el,"pointercancel",up);
+}
+
+function swipe(el,dir,cb,g){
+  let id=null,sx=0,sy=0;
+  g.on(el,"pointerdown",e=>{id=e.pointerId;sx=e.clientX;sy=e.clientY;});
+  g.on(el,"pointerup",e=>{if(e.pointerId!==id)return;id=null;
+    const dx=e.clientX-sx,dy=e.clientY-sy;
+    if(dir==="left"&&dx<-60&&Math.abs(dx)>Math.abs(dy))cb();
+    if(dir==="right"&&dx>60&&Math.abs(dx)>Math.abs(dy))cb();
+    if(dir==="up"&&dy<-60&&Math.abs(dy)>Math.abs(dx))cb();
+    if(dir==="down"&&dy>60&&Math.abs(dy)>Math.abs(dx))cb();});
+}
+
+function onShake(cb,g){
+  let last=0;
+  g.on(window,"devicemotion",e=>{
+    const a=e.accelerationIncludingGravity||e.acceleration;if(!a)return;
+    const m=Math.hypot(a.x||0,a.y||0,a.z||0),now=Date.now();
+    if(m>17&&now-last>260){last=now;cb();}
+  });
+  let dir=0,rev=0,t0=0;
+  g.on(stageEl,"pointermove",e=>{
+    const now=Date.now();if(now-t0>800){t0=now;rev=0;}
+    const d=e.movementX||0;if(Math.abs(d)<6)return;
+    const s=d>0?1:-1;if(dir&&s!==dir){rev++;if(rev>=3){rev=0;cb();}}dir=s;
+  });
+}
+
+function onRotate(cb,g){
+  const chk=()=>{const so=window.screen&&screen.orientation;
+    const land=(so&&/landscape/.test(so.type||""))||window.innerWidth>window.innerHeight*1.05;
+    if(land)cb();};
+  g.on(window,"orientationchange",chk);
+  g.on(window,"resize",chk);
+  try{if(screen.orientation&&screen.orientation.addEventListener)screen.orientation.addEventListener("change",chk,{signal:g.signal});}catch(e){}
+  const pts=new Map();let base=null;
+  g.on(stageEl,"pointerdown",e=>{pts.set(e.pointerId,{x:e.clientX,y:e.clientY});base=null;});
+  g.on(stageEl,"pointermove",e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pts.size!==2)return;const v=[...pts.values()];
+    const ang=Math.atan2(v[1].y-v[0].y,v[1].x-v[0].x)*180/Math.PI;
+    if(base===null){base=ang;return;}
+    let d=ang-base;if(d>180)d-=360;if(d<-180)d+=360;
+    if(Math.abs(d)>50){base=ang;cb();}});
+  const up=e=>{pts.delete(e.pointerId);base=null;};
+  g.on(stageEl,"pointerup",up);g.on(stageEl,"pointercancel",up);
+}
+
+function onMulti(cb,g){
+  const act=new Set();
+  g.on(stageEl,"pointerdown",e=>{act.add(e.pointerId);if(act.size>=2)cb(act.size);});
+  const up=e=>act.delete(e.pointerId);
+  g.on(stageEl,"pointerup",up);g.on(stageEl,"pointercancel",up);
+}
+function showPanel(html){panel.innerHTML=html;overlay.classList.add("show");}
+function hidePanel(){overlay.classList.remove("show");}
+function solvedPanel(L){
+  const last=S.i>=LEVELS.length-1;
+  showPanel('<h2>'+(last?"خلصت اللعبة 🏆":"صح! 🎉")+'</h2>'+
+    '<p>'+L.aha+'</p>'+
+    '<button class="btn" id="pn" type="button">'+(last?"العّب من الأول":"المستوى اللي بعده")+'</button>'+
+    '<div class="tiny">'+(last?"كل المستويات خلصت. لو عايز تجرب تاني اضغط الزرار.":"تقدر ترجع لأي وقت، تقدمك محفوظ.")+'</div>');
+  const b=$("#pn");
+  b.onclick=()=>{ if(last){saveIdx(0);render(0);} else render(Math.min(S.i+1,LEVELS.length-1)); };
+}
+function win(){
+  if(S.won||!S.level)return;
+  S.won=true;
+  saveIdx(Math.min(S.i+1,LEVELS.length-1));
+  if(navigator.vibrate){try{navigator.vibrate(30);}catch(e){}}
+  S.timers.push(setTimeout(()=>solvedPanel(S.level),260));
+}
+function render(i){
+  if(S.ac)S.ac.abort();
+  S.timers.forEach(t=>{clearTimeout(t);clearInterval(t);});
+  S.timers=[];
+  S.ac=new AbortController();S.signal=S.ac.signal;
+  S.i=i;S.won=false;S.level=LEVELS[i];
+  stageEl.innerHTML="";qEl.innerHTML="";hintbar.classList.remove("show");hintbar.textContent="";
+  hidePanel();
+  const L=LEVELS[i],ac=L.accent||"#7dd3fc";
+  document.documentElement.style.setProperty("--accent",ac);
+  document.documentElement.style.setProperty("--glow",hexA(ac,.2));
+  qEl.innerHTML=L.q;
+  counterEl.textContent="المستوى "+AR(i+1)+" / "+AR(LEVELS.length);
+  saveIdx(i);
+  L.build(ctx());
+}
+$("#btnRestart").addEventListener("click",()=>{if(S.level)render(S.i);});
+$("#btnHint").addEventListener("click",()=>{
+  if(!S.level)return;
+  hintbar.classList.add("show");
+  hintbar.innerHTML='<span style="opacity:.6">فكّر شوية…</span>';
+  clearTimeout(hintbar._t);
+  hintbar._t=setTimeout(()=>{hintbar.textContent=S.level.hint;},2200);
+});
+counterEl.addEventListener("click",()=>{
+  if(S.level&&S.level.id===18&&!S.won)win();
+});
+window.__fkr={get i(){return S.i;},get won(){return S.won;},get total(){return LEVELS.length;},
+  render,win,levels:LEVELS};
+LEVELS.push({
+id:1,accent:"#f87171",
+q:"دوس على الزرار الأحمر",
+hint:"اللون مش هو الكلام المكتوب. بص حوالين الزرار الكبير.",
+aha:"الزرار الأحمر كان النقطة الصغيرة. الكلام اللي على الزرار الكبير مجرد كلام.",
+build(g){
+  const big=g.el("div","left:50%;top:42%;padding:24px 34px;border-radius:24px;background:linear-gradient(180deg,#4ade80,#22c55e);color:#052e16;font-weight:900;font-size:23px;text-align:center;box-shadow:0 12px 0 #15803d,0 18px 32px rgba(0,0,0,.4)","أنا الأحمر");
+  g.tap(big,()=>g.fail(big,"ده أخضر يا نجم 🙂"));
+  const dot=g.el("div","left:24%;top:80%;width:30px;height:30px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 7px rgba(239,68,68,.15),0 0 24px rgba(239,68,68,.8)");
+  g.tap(dot,()=>g.win());
+}});
+
+LEVELS.push({
+id:2,accent:"#fbbf24",
+q:'حط الإجابة في المربع: ١ + ١ = ؟ <span id="tok2" style="display:inline-block;position:relative;z-index:50;padding:2px 14px;border-radius:12px;background:rgba(251,191,36,.22);border:1px solid rgba(251,191,36,.6);color:#fde68a;font-weight:900;touch-action:none">٢</span>',
+hint:"الإجابة مكتوبة قدامك. اسحبها من السؤال نفسه.",
+aha:"الإجابة كانت جوه السؤال، مش في الشاشة. اسحب الرقم من نص السؤال وحطه في المربع.",
+build(g){
+  const box=g.el("div","left:50%;top:46%;width:150px;height:150px;border-radius:26px;border:4px dashed rgba(255,255,255,.35);display:flex;align-items:center;justify-content:center;font-size:52px;color:rgba(255,255,255,.3)","؟");
+  const tok=document.getElementById("tok2");
+  g.drag(tok,{mode:"free",onDrop(el){
+    if(hits(el,box,10)){box.style.borderColor="#4ade80";box.style.color="#4ade80";box.textContent="٢";g.later(320,()=>g.win());}
+    else if(el._reset)el._reset();
+  }});
+}});
+
+LEVELS.push({
+id:3,accent:"#a78bfa",
+q:"دوس على الزرارين في نفس الوقت",
+hint:"صباعين مش صباع واحد. اضغط الاتنين مع بعض.",
+aha:"الزرارين لازم يتلمسوا في نفس اللحظة. صباعين على الشاشة.",
+build(g){
+  const pressed=new Set();
+  const soft=navigator.maxTouchPoints<2;
+  let lastUp=0;
+  const make=(name,x)=>{
+    const b=g.el("button","left:"+x+"%;top:46%;width:110px;height:110px;border-radius:30px;border:none;background:linear-gradient(180deg,#fff,#c4b5fd);color:#1e1b4b;font-weight:900;font-size:22px;box-shadow:0 10px 0 rgba(0,0,0,.32)",name);
+    const down=e=>{e.preventDefault();b.style.filter="brightness(.88)";pressed.add(name);
+      if(pressed.size>=2)g.win();
+      else if(soft&&Date.now()-lastUp<320)g.win();};
+    const up=()=>{pressed.delete(name);b.style.filter="";lastUp=Date.now();};
+    g.on(b,"pointerdown",down,{passive:false});
+    g.on(b,"pointerup",up);g.on(b,"pointercancel",up);g.on(b,"pointerleave",up);
+    return b;
+  };
+  make("أ",26);make("ب",74);
+  const t=g.el("div","left:50%;top:82%;font-size:14px;color:#94a3b8;text-align:center;width:80%","الزرارين بعيد عن بعض. إيد واحدة مش هتكفي.");
+}});
+
+LEVELS.push({
+id:4,accent:"#38bdf8",
+q:"المفتاح جوه الزجاجة. طلّعه",
+hint:"الزجاجة محتاجة تتقلب. اقلب الموبايل نفسه.",
+aha:"لما تقلب الموبايل، الزجاجة بتتقلب والمفتاح بيقع.",
+build(g){
+  const b=g.el("div","left:50%;top:46%;width:96px;height:170px;border-radius:26px 26px 34px 34px;background:linear-gradient(180deg,rgba(125,211,252,.28),rgba(56,189,248,.14));border:3px solid rgba(186,230,253,.7);transition:transform .6s ease;box-shadow:inset 0 0 30px rgba(186,230,253,.2)");
+  const neck=g.el("div","left:50%;top:31%;width:34px;height:26px;border-radius:8px;background:rgba(186,230,253,.5)");
+  const key=g.el("div","left:50%;top:50%;font-size:40px;transition:transform .5s ease","🗝️");
+  const tbl=g.el("div","left:50%;top:88%;width:200px;height:8px;border-radius:6px;background:rgba(255,255,255,.12)");
+  let done=false;
+  g.rotate(()=>{ if(done)return;done=true;
+    b.style.transform="translate(-50%,-50%) rotate(105deg)";
+    neck.style.opacity="0";
+    key.style.transform="translate(-50%,-50%) translate(70px,120px) rotate(80deg)";
+    g.later(600,()=>g.win());
+  });
+}});
+
+LEVELS.push({
+id:5,accent:"#34d399",
+q:"نزّل التفاحة في السلة",
+hint:"مش بالسحب. هز الموبايل زي ما بتفضفض.",
+aha:"هز الموبايل خلّى التفاحة تقع من الشجرة على طول في السلة.",
+build(g){
+  const trunk=g.el("div","left:50%;top:60%;width:26px;height:150px;border-radius:10px;background:linear-gradient(90deg,#78350f,#92400e)");
+  const leaf=g.el("div","left:50%;top:32%;width:190px;height:150px;border-radius:50%;background:radial-gradient(circle at 40% 30%,#4ade80,#15803d);box-shadow:inset -10px -14px 26px rgba(0,0,0,.25)");
+  const apple=g.el("div","left:60%;top:40%;font-size:44px;transition:transform .7s cubic-bezier(.4,1.4,.6,1)","🍎");
+  const basket=g.el("div","left:50%;top:84%;font-size:52px","🧺");
+  g.shake(()=>{
+    apple.style.transform="translate(-50%,-50%) translate(-38px,150px)";
+    g.later(700,()=>g.win());
+  });
+}});
+
+LEVELS.push({
+id:6,accent:"#f472b6",
+q:"متلمسش الشاشة ٥ ثواني",
+hint:"سيب الموبايل على جنب. أي لمسة هترجعك من الأول.",
+aha:"الحل كان إنك متعملش حاجة. الصبر هو اللغز.",
+build(g){
+  const num=g.el("div","left:50%;top:46%;font-size:96px;font-weight:900;color:#f9a8d4;text-shadow:0 0 40px rgba(244,114,182,.6)","٥");
+  const ring=g.el("div","left:50%;top:46%;width:220px;height:220px;border-radius:50%;border:4px solid rgba(244,114,182,.25)");
+  let left=5;
+  const tick=g.every(1000,()=>{left--;if(left>0){num.textContent=AR(left);num.classList.add("pop");setTimeout(()=>num.classList.remove("pop"),320);}
+    else{clearInterval(tick);g.win();}});
+  g.on(stageEl,"pointerdown",()=>{left=5;num.textContent=AR(5);g.toast("من الأول 🙂");},{passive:true});
+}});
+
+LEVELS.push({
+id:7,accent:"#facc15",
+q:"اشحن البطارية",
+hint:"ضغطة سريعة مش كفاية. امسك الزرار شوية.",
+aha:"لازم تمسك الزرار مش تدوس عليه. الشحن محتاج وقت.",
+build(g){
+  const shell=g.el("div","left:50%;top:34%;width:150px;height:76px;border:5px solid rgba(255,255,255,.55);border-radius:14px;overflow:hidden");
+  const fill=g.el("div","left:50%;top:34%;width:0;height:60px;background:linear-gradient(90deg,#facc15,#4ade80);border-radius:8px;transition:width .12s linear");
+  const cap=g.el("div","left:50%;top:34%;width:12px;height:26px;background:rgba(255,255,255,.55);border-radius:4px;transform:translate(calc(-50% + 83px),-50%)");
+  const pct=g.el("div","left:50%;top:52%;font-size:18px;color:#fde68a;font-weight:800","٠٪");
+  const btn=g.el("button","left:50%;top:74%;padding:18px 30px;border-radius:22px;border:none;background:linear-gradient(180deg,#fff,#fde68a);color:#422006;font-weight:900;font-size:19px;box-shadow:0 10px 0 rgba(0,0,0,.32)","اضغط وامسك ⚡");
+  let timer=null,p=0;
+  const stop=()=>{if(timer){clearInterval(timer);timer=null;}};
+  g.on(btn,"pointerdown",e=>{e.preventDefault();if(timer)return;
+    timer=setInterval(()=>{p=Math.min(100,p+2.2);fill.style.width=(p*1.36)+"px";pct.textContent=AR(Math.round(p))+"٪";
+      if(p>=100){stop();g.later(220,()=>g.win());}},28);
+  },{passive:false});
+  g.on(btn,"pointerup",stop);g.on(btn,"pointercancel",stop);g.on(btn,"pointerleave",stop);
+}});
+
+LEVELS.push({
+id:8,accent:"#fb7185",
+q:"الإجابة الصح اتشطبت. شيل الشطب",
+hint:"الشطب ده مش جزء من اللوحة. اسحبه بره الشاشة.",
+aha:"اللعبة شطبت الإجابة الصح، والحل إنك تشيل الشطب نفسه.",
+build(g){
+  const eq=g.el("div","left:50%;top:26%;font-size:34px;font-weight:900;color:#e2e8f0","٢ + ٢ = ؟");
+  ["٣","٤","٥"].forEach((n,i)=>{
+    const c=g.el("div","left:"+(33+i*17)+"%;top:58%;width:66px;height:66px;border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:900;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);color:#fff",n);
+    if(n==="٤")c.id="right4";
+  });
+  const x=g.el("div","left:50%;top:58%;font-size:76px;font-weight:900;color:#ef4444;text-shadow:0 0 24px rgba(239,68,68,.7)","✖");
+  g.drag(x,{onDrop(el){ if(outsideStage(el)){ el.style.opacity="0"; const r=document.getElementById("right4"); if(r){r.style.background="rgba(74,222,128,.35)";r.style.borderColor="#4ade80";} g.later(320,()=>g.win()); } else if(el._reset) el._reset(); }});
+}});
+LEVELS.push({
+id:9,accent:"#60a5fa",
+q:"افتح القفل",
+hint:"المفتاح مش هو اللي بيتسحب لوحده. هاته انت للقفل.",
+aha:"المفتاح بيتحط على القفل. اسحب المفتاح نفسه.",
+build(g){
+  const lock=g.el("div","left:50%;top:34%;font-size:104px","🔒");
+  const plate=g.el("div","left:50%;top:52%;width:150px;height:56px;border-radius:16px;background:rgba(255,255,255,.07);border:1px dashed rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:13px","حط المفتاح هنا");
+  const key=g.el("div","left:30%;top:78%;font-size:70px","🔑");
+  g.drag(key,{onDrop(el){
+    if(hits(el,lock,40)||hits(el,plate,10)){
+      el.style.transition="opacity .25s";el.style.opacity="0";
+      lock.textContent="🔓";lock.classList.add("pop");
+      g.later(350,()=>g.win());
+    } else if(el._reset)el._reset();
+  }});
+}});
+
+LEVELS.push({
+id:10,accent:"#c084fc",
+q:"خبي القطة قبل ما حد يشوفها",
+hint:"فيه حاجة تقدر تغطي بيها. اسحبها على القطة.",
+aha:"البطانية بتغطي القطة. اسحب البطانية على القطة.",
+build(g){
+  const cat=g.el("div","left:50%;top:44%;font-size:94px","🐈");
+  const bed=g.el("div","left:50%;top:76%;width:210px;height:26px;border-radius:14px;background:rgba(255,255,255,.12)");
+  const bl=g.el("div","left:50%;top:82%;width:130px;height:96px;border-radius:18px;background:repeating-linear-gradient(45deg,#a78bfa,#a78bfa 12px,#8b5cf6 12px,#8b5cf6 24px);box-shadow:0 10px 24px rgba(0,0,0,.35);border:2px solid rgba(255,255,255,.2)");
+  g.drag(bl,{onDrop(el,c){
+    if(hits(el,cat,0)){
+      const cc=center(cat),bc=center(el);
+      el.classList.add("snap");
+      el.style.setProperty("--dx",(parseFloat(el.dataset.dx||0)+(cc.x-bc.x))+"px");
+      el.style.setProperty("--dy",(parseFloat(el.dataset.dy||0)+(cc.y-bc.y))+"px");
+      el.style.zIndex="30";
+      g.later(420,()=>g.win());
+    } else if(el._reset)el._reset();
+  }});
+}});
+
+LEVELS.push({
+id:11,accent:"#fbbf24",
+q:"الشمس بتحرق الزرعة. خلّيها تختفي",
+hint:"قدامك حاجة كبيرة وبضايا. حطها في وش الشمس.",
+aha:"السحابة بقت شمسية. اسحب السحابة على الشمس.",
+build(g){
+  const sun=g.el("div","left:50%;top:22%;font-size:92px;text-shadow:0 0 50px rgba(251,191,36,.8)","☀️");
+  const plant=g.el("div","left:50%;top:74%;font-size:64px","🌱");
+  const dry=g.el("div","left:50%;top:86%;font-size:12px;color:#94a3b8","الزرعة عطشانة وخايفة");
+  const cloud=g.el("div","left:80%;top:56%;font-size:80px","☁️");
+  g.drag(cloud,{onDrop(el){
+    if(hits(el,sun,50)){
+      el.style.left="50%";el.style.top="22%";el.dataset.dx=0;el.dataset.dy=0;
+      el.style.setProperty("--dx","0px");el.style.setProperty("--dy","0px");
+      el.style.fontSize="86px";el.style.zIndex="20";
+      sun.style.filter="brightness(.55)";
+      g.later(420,()=>g.win());
+    } else if(el._reset)el._reset();
+  }});
+}});
+
+LEVELS.push({
+id:12,accent:"#22d3ee",
+q:"حط الفيل في التلاجة",
+hint:"التلاجة قافلة. افتحها الأول، وبعدين اشيل الفيل.",
+aha:"الباب لازم يتفتح الأول. اسحب باب التلاجة، وبعدين اسحب الفيل جوه.",
+build(g){
+  const body=g.el("div","left:62%;top:50%;width:130px;height:200px;border-radius:22px;background:linear-gradient(180deg,#e2e8f0,#94a3b8);box-shadow:0 14px 30px rgba(0,0,0,.4);overflow:hidden");
+  const inner=g.el("div","left:62%;top:50%;width:120px;height:190px;border-radius:18px;background:#0b1020;opacity:0;transition:opacity .3s");
+  const door=g.el("div","left:62%;top:50%;width:130px;height:200px;border-radius:22px;background:linear-gradient(180deg,#f1f5f9,#cbd5e1);border:2px solid rgba(255,255,255,.5);box-shadow:0 14px 30px rgba(0,0,0,.4);z-index:12");
+  const handle=g.el("div","left:62%;top:50%;width:10px;height:56px;border-radius:6px;background:#64748b;transform:translate(calc(-50% + 46px),-50%);z-index:13");
+  const seam=g.el("div","left:62%;top:38%;width:130px;height:3px;background:rgba(100,116,139,.55);z-index:13;pointer-events:none");
+  const frost=g.el("div","left:62%;top:30%;font-size:26px;z-index:13;pointer-events:none","❄️");
+  const ele=g.el("div","left:24%;top:74%;font-size:82px","🐘");
+  let open=false;
+  g.drag(door,{onDrop(el){
+    if(Math.abs(parseFloat(el.dataset.dx||0))>45){
+      open=true;el.style.transition="transform .35s ease";
+      el.style.setProperty("--dx","-110px");el.dataset.dx="-110";
+      handle.style.transition="transform .35s ease,opacity .3s";
+      handle.style.transform="translate(calc(-50% + -64px),-50%)";
+      inner.style.opacity="1";
+    } else if(el._reset)el._reset();
+  }});
+  g.drag(ele,{onDrop(el){
+    if(hits(el,body,10)&&open){
+      el.style.transition="opacity .25s";el.style.opacity="0";
+      const e2=g.el("div","left:62%;top:50%;font-size:40px;z-index:14","🐘");
+      e2.classList.add("pop");
+      g.later(400,()=>g.win());
+    } else if(hits(el,body,10)&&!open){ if(el._reset)el._reset(); g.toast("الباب مقفول 🚪"); }
+    else if(el._reset)el._reset();
+  }});
+}});
+
+LEVELS.push({
+id:13,accent:"#f59e0b",
+q:'دوس على علامة الاستفهام <b id="qm" style="display:inline-block;padding:0 10px;border-radius:12px;background:rgba(245,158,11,.25);border:1px solid rgba(245,158,11,.7);color:#fde68a">؟</b>',
+hint:"مش لازم تدور في الشاشة. بص على السؤال نفسه.",
+aha:"علامة الاستفهام كانت في السؤال، مش في اللوحة. دوست عليها هناك.",
+build(g){
+  g.el("div","left:22%;top:26%;font-size:56px","⚽");
+  g.el("div","left:78%;top:30%;font-size:56px","🎈");
+  g.el("div","left:50%;top:52%;font-size:60px","🎁");
+  const b=g.el("button","left:50%;top:78%;padding:16px 28px;border-radius:20px;border:none;background:linear-gradient(180deg,#fff,#fcd34d);color:#422006;font-weight:900;font-size:18px;box-shadow:0 8px 0 rgba(0,0,0,.3)","اضغط هنا");
+  g.tap(b,()=>g.fail(b,"مش هنا 🙂"));
+  const qm=document.getElementById("qm");
+  if(qm){ qm.style.cursor="pointer"; g.on(qm,"pointerdown",()=>g.win()); }
+}});
+
+LEVELS.push({
+id:14,accent:"#a3e635",
+q:"افتح الستارة",
+hint:"الستارة بتتسحب على الجنب. جرب تسحبها بإيدك.",
+aha:"الستارة مش زرار. اسحبها على الجنب زي الستارة الحقيقية.",
+build(g){
+  const prize=g.el("div","left:50%;top:46%;font-size:76px;opacity:0;pointer-events:none;transition:opacity .4s","🎁");
+  const cur=g.el("div","left:50%;top:50%;width:100%;height:100%;background:repeating-linear-gradient(90deg,#7c3aed,#7c3aed 26px,#6d28d9 26px,#6d28d9 52px);z-index:10;transition:transform .45s cubic-bezier(.3,1.2,.5,1)");
+  const rod=g.el("div","left:50%;top:3%;width:100%;height:10px;background:#334155;z-index:11");
+  const done=()=>{
+    cur.style.transform="translate(calc(-50% + var(--dx,0px) + 105%),calc(-50% + var(--dy,0px)))";
+    prize.style.opacity="1";
+    g.later(500,()=>g.win());
+  };
+  let opened=false;
+  const go=()=>{if(!opened){opened=true;done();}};
+  g.drag(cur,{onDrop(el){ if(Math.abs(parseFloat(el.dataset.dx||0))>60)go(); else if(el._reset)el._reset(); }});
+  g.swipe(cur,"right",go);g.swipe(cur,"left",go);
+}});
+
+LEVELS.push({
+id:15,accent:"#f97316",
+q:"دوس على الزرار ١٠ مرات",
+hint:"الزرار بيهرب. جرب تدوس بسرعة قبل ما يتحرك.",
+aha:"الزرار بيهرب من صباعك. بس كل دوسة بتتحسب، فدوس بسرعة ١٠ مرات.",
+build(g){
+  const cnt=g.el("div","left:50%;top:20%;font-size:24px;font-weight:900;color:#fdba74","٠ / ١٠");
+  const b=g.el("button","left:50%;top:52%;padding:20px 34px;border-radius:24px;border:none;background:linear-gradient(180deg,#fff,#fdba74);color:#431407;font-weight:900;font-size:20px;box-shadow:0 10px 0 rgba(0,0,0,.32);transition:left .18s ease,top .18s ease","دوس");
+  let n=0;
+  g.on(b,"pointerdown",e=>{e.preventDefault();
+    n++;cnt.textContent=AR(n)+" / ١٠";
+    if(n>=10){g.win();return;}
+    b.style.left=(20+Math.random()*60)+"%";
+    b.style.top=(28+Math.random()*48)+"%";
+  },{passive:false});
+}});
+LEVELS.push({
+id:16,accent:"#818cf8",
+q:"افتح الصندوق",
+hint:"الصندوق محتاج إيدين. حط صباعين واسحبهم بعيد عن بعض.",
+aha:"الصندوق بيتفتح لما تفرّد صباعين على الشاشة. ضغطة واحدة مش بتفتحه.",
+build(g){
+  const box=g.el("div","left:50%;top:58%;width:210px;height:150px;border-radius:16px;background:linear-gradient(180deg,#7c3aed,#4c1d95);box-shadow:0 16px 34px rgba(0,0,0,.45)");
+  const lid=g.el("div","left:50%;top:38%;width:226px;height:44px;border-radius:12px;background:linear-gradient(180deg,#a78bfa,#7c3aed);box-shadow:0 8px 18px rgba(0,0,0,.4);pointer-events:none;transition:transform .5s cubic-bezier(.3,1.4,.5,1)");
+  const inside=g.el("div","left:50%;top:52%;font-size:44px;opacity:0;transition:opacity .4s","✨");
+  let opened=false;
+  g.pinch(box,()=>{ if(opened)return;opened=true;
+    lid.style.transform="translate(calc(-50% + var(--dx,0px)),calc(-50% + var(--dy,0px) - 90px)) rotate(-9deg)";
+    inside.style.opacity="1";
+    g.later(480,()=>g.win());
+  });
+  g.on(box,"pointerdown",e=>{e.preventDefault();},{passive:false});
+}});
+
+LEVELS.push({
+id:17,accent:"#f43f5e",
+q:"شيل الإعلان",
+hint:"الـ× مش شغال. الإعلان نفسه هو اللي بيتشال.",
+aha:"زرار الإغلاق مش شغال. اسحب الإعلان نفسه بره الشاشة.",
+build(g){
+  const ad=g.el("div","left:50%;top:50%;width:76%;padding:22px 18px 26px;border-radius:22px;background:linear-gradient(180deg,#1e293b,#0f172a);border:2px solid rgba(244,63,94,.6);text-align:center;box-shadow:0 20px 44px rgba(0,0,0,.6);z-index:20");
+  const x=g.el("div","left:50%;top:50%;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:900;z-index:21;transform:translate(calc(-50% + 105px),calc(-50% - 92px))","✕");
+  ad.innerHTML='<div style="font-size:13px;color:#f43f5e;font-weight:800;margin-bottom:10px">إعلان</div><div style="font-size:34px;margin-bottom:8px">💰</div><div style="font-size:15px;font-weight:700;line-height:1.5">اكسب ٥٠٠ دولار في ٣ ثواني<br><span style="color:#94a3b8;font-size:13px;font-weight:400">اضغط هنا للتفاصيل</span></div>';
+  g.tap(x,()=>g.toast("الـ× ده مش شغال 🙂"));
+  g.tap(ad,()=>g.toast("الضغط على الإعلان مش بيقفله"));
+  g.drag(ad,{onDrop(el){ if(outsideStage(el)){el.style.transition="opacity .3s";el.style.opacity="0";x.style.opacity="0";g.later(350,()=>g.win());} else if(el._reset)el._reset(); }});
+}});
+
+LEVELS.push({
+id:18,accent:"#2dd4bf",
+q:"دوس على الرقم ١٨",
+hint:"الرقم ١٨ مش في اللوحة. بص على الشاشة كلها، حتى اللي فوق.",
+aha:"الرقم ١٨ كان مكتوب فوق خالص، في عدّاد المستويات.",
+build(g){
+  g.el("div","left:50%;top:18%;font-size:14px;color:#94a3b8","اختار الرقم الصح من الأزرار");
+  const opts=["٣","٨","٨١"];
+  opts.forEach((n,i)=>{
+    const b=g.el("button","left:"+(25+i*25)+"%;top:52%;width:76px;height:76px;border-radius:22px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.09);color:#fff;font-size:26px;font-weight:900",n);
+    g.tap(b,()=>g.fail(b,"مش ده"));
+  });
+  g.el("div","left:50%;top:80%;font-size:12px;color:#64748b","الرقم الصح مش بين الأزرار");
+}});
+
+LEVELS.push({
+id:19,accent:"#facc15",
+q:"خلّيها تبقى ليل",
+hint:"الشمس هي المشكلة. اسحبها بره الشاشة.",
+aha:"لما تسحب الشمس بره الشاشة، بيجي الليل والقمر.",
+build(g){
+  const sun=g.el("div","left:72%;top:20%;font-size:92px;text-shadow:0 0 60px rgba(250,204,21,.85)","☀️");
+  const moon=g.el("div","left:72%;top:20%;font-size:70px;opacity:0;pointer-events:none;transition:opacity .6s","🌙");
+  const house=g.el("div","left:30%;top:70%;font-size:64px","🏠");
+  const stars=g.el("div","left:50%;top:40%;width:100%;height:60%;opacity:0;pointer-events:none;transition:opacity .8s;background:radial-gradient(2px 2px at 20% 30%,#fff,transparent),radial-gradient(2px 2px at 70% 20%,#fff,transparent),radial-gradient(2px 2px at 45% 60%,#fff,transparent),radial-gradient(2px 2px at 85% 55%,#fff,transparent),radial-gradient(2px 2px at 12% 75%,#fff,transparent)");
+  g.drag(sun,{onDrop(el){
+    if(outsideStage(el)){
+      el.style.transition="opacity .3s";el.style.opacity="0";
+      stageEl.style.transition="background .8s ease";
+      stageEl.style.background="linear-gradient(180deg,#0b1436,#05070f)";
+      moon.style.opacity="1";stars.style.opacity="1";
+      g.later(700,()=>g.win());
+    } else if(el._reset)el._reset();
+  }});
+}});
+
+LEVELS.push({
+id:20,accent:"#4ade80",
+q:"حط التفاحة في السلة",
+hint:"التفاحة معلّقة عالية. مش هتقدر تنزلها، بس تقدر ترفع السلة تحتها.",
+aha:"بدل ما تحرّك التفاحة، حرّك السلة تحتها. التفاحة وقعت لوحدها.",
+build(g){
+  const branch=g.el("div","left:50%;top:26%;width:200px;height:10px;border-radius:6px;background:#78350f");
+  const apple=g.el("div","left:50%;top:34%;font-size:54px;transition:transform .55s cubic-bezier(.4,1.3,.6,1)","🍎");
+  const basket=g.el("div","left:24%;top:78%;font-size:70px","🧺");
+  g.drag(basket,{onDrop(el){
+    const bc=center(el),ac=center(apple);
+    if(Math.abs(bc.x-ac.x)<48){
+      apple.style.transform="translate(-50%,-50%) translate(0,"+(bc.y-ac.y-34)+"px)";
+      g.later(600,()=>g.win());
+    } else if(el._reset)el._reset();
+  }});
+}});
+
+LEVELS.push({
+id:21,accent:"#fb923c",
+q:"دوس على أصغر حيوان",
+hint:"فيه واحد صغير خالص. قرّب عينك على الشاشة.",
+aha:"أصغر حيوان هو النملة الصغيرة اللي مش باينة. هي اللي كانت الإجابة.",
+build(g){
+  g.el("div","left:30%;top:38%;font-size:84px","🐘");
+  g.el("div","left:68%;top:44%;font-size:62px","🐈");
+  g.el("div","left:40%;top:70%;font-size:56px","🐕");
+  g.el("div","left:74%;top:76%;font-size:34px","🐁");
+  const ant=g.el("div","left:56%;top:26%;font-size:11px;padding:18px;color:#fff","🐜");
+  g.tap(ant,()=>g.win());
+  const wrong=g.el("div","left:50%;top:88%;font-size:12px;color:#64748b","فيه واحد فيهم مش باين من صغره");
+}});
+
+LEVELS.push({
+id:22,accent:"#38bdf8",
+q:"فيه كام مثلث في الشكل؟",
+hint:"عد الصغيرين الأول، وبعدين فكّر في الشكل الكبير نفسه.",
+aha:"فيه ٤ مثلثات صغيرة + المثلث الكبير = ٥. أكتر إجابة بيغلط فيها الناس هي ٤.",
+build(g){
+  const svg='<svg width="220" height="186" viewBox="0 0 200 170" style="display:block"><polygon points="100,10 10,160 190,160" fill="none" stroke="#7dd3fc" stroke-width="5" stroke-linejoin="round"/><polygon points="55,85 145,85 100,160" fill="none" stroke="#7dd3fc" stroke-width="5" stroke-linejoin="round"/></svg>';
+  const fig=g.el("div","left:50%;top:38%;filter:drop-shadow(0 0 18px rgba(56,189,248,.45))");
+  fig.innerHTML=svg;
+  const opts=["٤","٥","٦","٧"];
+  opts.forEach((n,i)=>{
+    const b=g.el("button","left:"+(17+i*22)+"%;top:78%;width:66px;height:66px;border-radius:20px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.09);color:#fff;font-size:24px;font-weight:900",n);
+    g.tap(b,()=>{ if(n==="٥")g.win(); else g.fail(b,"عد تاني: الصغيرين والكبير"); });
+  });
+}});
+
+function showIntro(){
+  showPanel('<h2>فكّر 🧠</h2><p>٢٢ مستوى، وكل واحد فيهم فخ.<br>الإجابة الصح دايمًا مش اللي السؤال بيقولها.<br><br>تقدر تسحب، تدوس، تمسك، تفرّد صباعين، تقلب الموبايل، أو تهزّه.</p><button class="btn" id="startBtn" type="button">يلا نبدأ</button><div class="tiny">تقدمك بيتحفظ لوحده على الموبايل.</div>');
+  $("#startBtn").onclick=()=>{hidePanel();render(0);};
+}
+(function boot(){
+  const fresh=(function(){try{return localStorage.getItem(KEY)===null;}catch(e){return true;}})();
+  render(loadIdx());
+  if(fresh)showIntro();
+})();
+</script>
+</body>
+</html>
